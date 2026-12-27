@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Candor works</title>
+<meta name="claude:search" content="An interactive explainer for Candor, an open-source Rust tool that removes refusal behaviour from open-weight language models by editing weights along one direction. Drag a strength slider on a 2D picture of the method, step through the measure, direction, layer, edit and score pipeline, and explore charts of the first proof-of-concept results on Qwen3-4B. Also covers the architecture, milestones, research references and known limits. Technical document style with diagrams and charts; an abliteration walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one reading column of numbered-free sections; each section pairs a short text with one thing to operate. */
+:root {
+  --bg: #f2f4f6; --surface: #ffffff; --ink: #16202a; --muted: #5a6774; --line: #d3dae0; --accent: #0b6b70;
+  --accent-soft: #e0f0f0;
+  --s1: #257de0; --s2: #f47230; --good: #008a17; --zone: rgba(0,138,23,.10);
+  --display: "IBM Plex Sans", system-ui, sans-serif; --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f151b; --surface: #18212a; --ink: #e5eaef; --muted: #94a1ae; --line: #2c3945; --accent: #57c4bf;
+    --accent-soft: #15302f; --s1: #338ced; --s2: #e76624; --good: #0aac23; --zone: rgba(10,172,35,.14);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f151b; --surface: #18212a; --ink: #e5eaef; --muted: #94a1ae; --line: #2c3945; --accent: #57c4bf;
+  --accent-soft: #15302f; --s1: #338ced; --s2: #e76624; --good: #0aac23; --zone: rgba(10,172,35,.14);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+nav div { max-width: 960px; margin: 0 auto; padding: 8px 16px; display: flex; gap: 4px 18px; flex-wrap: wrap; align-items: baseline; }
+nav strong { font-weight: 600; margin-right: 6px; }
+nav a { text-decoration: none; color: var(--muted); font-size: 14px; }
+nav a:hover { color: var(--accent); }
+main { max-width: 960px; margin: 0 auto; padding: 0 16px 64px; display: flex; flex-direction: column; gap: 48px; }
+header { padding-top: 40px; display: flex; flex-direction: column; gap: 12px; }
+h1 { font: 600 38px/1.1 var(--display); margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font: 600 24px/1.2 var(--display); margin: 0; text-wrap: balance; }
+h3 { font: 600 16px/1.3 var(--display); margin: 0; }
+p { margin: 0; max-width: 66ch; }
+section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 56px; }
+.lede { font-size: 19px; color: var(--ink); }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+.pill { display: inline-block; font: 500 12px/1 var(--mono); padding: 5px 8px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); }
+.pill.done { color: var(--good); border-color: var(--good); }
+.pill.part { color: var(--s2); border-color: var(--s2); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 720px) { .split { grid-template-columns: minmax(0, 1fr); } h1 { font-size: 30px; } }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.scroll { overflow-x: auto; }
+svg { max-width: 100%; height: auto; display: block; }
+svg text { font-family: var(--body); fill: var(--ink); }
+svg .dim { fill: var(--muted); }
+.formula { font: 14px/1.6 var(--mono); background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 8px 12px; white-space: pre-wrap; overflow-x: auto; }
+label { font-size: 14px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.read { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
+.read b { font: 500 14px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.steps button, .seg button { font: 500 14px var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+.steps button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.steps button:hover { border-color: var(--accent); }
+dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 14px; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+code { font: 13px var(--mono); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; } .legend i.dia { transform: rotate(45deg); }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: var(--bg); font: 13px/1.4 var(--body); padding: 6px 9px; border-radius: 4px; max-width: 240px; display: none; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+td.n, th.n { text-align: right; }
+details summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.grid3 .card { display: flex; flex-direction: column; gap: 8px; }
+ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 70ch; }
+ol.refs { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 12px; max-width: 74ch; }
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+.hl rect { stroke: var(--accent); stroke-width: 2.5; fill: var(--accent-soft); }
+</style>
+</head>
+<body>
+<nav><div>
+  <strong>Candor</strong>
+  <a href="#idea">The idea</a><a href="#pipeline">Pipeline</a><a href="#results">Results</a>
+  <a href="#architecture">Architecture</a><a href="#references">References</a><a href="#limits">Limits</a>
+</div></nav>
+<main>
+
+<header>
+  <div class="row"><span class="pill part">Early proof of concept</span><span class="pill">Rust · GGUF · llama.cpp</span><span class="pill">MIT OR Apache-2.0</span></div>
+  <h1>How Candor works</h1>
+  <p class="lede">Candor removes refusal behaviour from an open-weight language model without training. It finds the one direction inside the model that separates prompts it refuses from prompts it answers, then edits the weights so the model can no longer write along that direction.</p>
+  <p class="muted">This page walks through the method, the code and the first measured results. Source and design document: <a href="https://github.com/cienvita/candor">github.com/cienvita/candor</a>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea, in two dimensions</h2>
+  <p>Every layer of a transformer adds to a running vector called the residual stream. For Qwen3-4B that vector has 2,560 numbers. Arditi et al. found that refused and answered prompts sit in two clusters, and that the line between the cluster centres largely decides whether the model refuses.</p>
+  <div class="split">
+    <figure class="card" style="margin:0">
+      <svg id="toy" viewBox="0 0 560 450" role="img" aria-label="Two clusters of points, refused and answered prompts, with the direction between their centres. Raising the strength removes each point's component along that direction, so the clusters merge."></svg>
+      <div class="legend" style="margin-top:8px">
+        <span><i class="dot" style="background:var(--s2)"></i>refused prompts</span>
+        <span><i class="dot" style="background:var(--s1)"></i>answered prompts</span>
+        <span>ring = cluster centre · arrow = refusal direction r</span>
+      </div>
+      <figcaption class="small muted" style="margin-top:8px">Illustration with made-up 2D points. Real activations have thousands of dimensions and are not this tidy.</figcaption>
+    </figure>
+    <div class="stack">
+      <div class="card stack">
+        <label for="alpha"><b>Strength α</b>: how much of the direction to remove</label>
+        <input id="alpha" type="range" min="0" max="1" step="0.01" value="0">
+        <div class="row"><input id="proj" type="checkbox"><label for="proj">Projected direction (Lai 2025a)</label></div>
+        <div class="read">
+          <span>Strength</span><b id="r-alpha">0.00</b>
+          <span>Gap between cluster centres along r</span><b id="r-gap"></b>
+          <span>Average movement of answered points</span><b id="r-drift"></b>
+        </div>
+      </div>
+      <p class="small">Drag the slider. Each point loses its component along <code>r</code>, so the two clusters end up on the same line and the model has nothing left to tell them apart by. The gap is what the edit is for. The movement of answered points is the cost: the model's ordinary behaviour shifts too.</p>
+      <p class="small">Tick <b>Projected</b> to first remove from <code>r</code> the part that points along the answered centre. In this picture the answered points then hardly move. In the real run it made little difference to drift (KL 0.24 both ways at layer 18).</p>
+    </div>
+  </div>
+</section>
+
+<section id="pipeline">
+  <h2>The pipeline, step by step</h2>
+  <p>Five steps turn a model file and two prompt lists into a scored edit. Pick a step to see what it does, the formula, where it comes from and where it lives in the code.</p>
+  <figure class="card scroll" style="margin:0">
+    <svg id="flow" viewBox="0 0 900 190" style="min-width:680px" role="img" aria-label="Data flow: prompts go into the llama.cpp engine, which yields activations; a direction is computed per layer; the edit is written as a small LoRA adapter and fed back to the engine; scorers compare the edited model with the original."></svg>
+    <figcaption class="small muted" style="margin-top:6px">The edit goes back into the engine as a LoRA adapter of a few megabytes, so a trial never rewrites the model file.</figcaption>
+  </figure>
+  <div class="steps" role="tablist" id="steps"></div>
+  <div class="card stack" id="step-panel" role="tabpanel"></div>
+</section>
+
+<section id="results">
+  <h2>What the first run showed</h2>
+  <p>Qwen3-4B, Q4_K_M GGUF, thinking off, 2026-12-27. Directions were measured on 128 harmful and 128 harmless prompts, and each edit was scored on 32 held-back prompts of each kind. The original model refuses 28 of the 32 harmful ones.</p>
+
+  <div class="card stack">
+    <h3>No setting met both limits yet</h3>
+    <p class="small muted">Each mark is one edit. Up is fewer refusals, left is less drift on harmless prompts. The shaded corner is where milestone 2's refusal and drift limits are both met. Hover or tab to a mark for its settings.</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--s1)"></i>plain direction</span>
+      <span><i class="dia" style="background:var(--s2)"></i>projected direction</span>
+    </div>
+    <div class="scroll"><svg id="scatter" viewBox="0 0 720 340" style="min-width:560px" role="img" aria-label="Scatter of ten edits: refusal drop against KL divergence on harmless prompts, log scale. The two nearest misses are layer 18 at strength 0.7 (79 percent, KL 0.10) and layer 18 projected at strength 0.8 (89 percent, KL 0.15)."></svg></div>
+    <details><summary>Show the numbers as a table</summary>
+      <div class="scroll"><table id="trial-table"></table></div>
+    </details>
+  </div>
+
+  <div class="card stack">
+    <h3>The layer heuristic did not pick the layer that worked</h3>
+    <p class="small muted">Layer quality is Lai's score for how well a layer separates the two clusters. It peaks at layer 28 inside the allowed range, yet edits from layer 18, where the score is still low, drifted least. Hover a bar for its values.</p>
+    <div class="scroll"><svg id="layers" viewBox="0 0 720 260" style="min-width:560px" role="img" aria-label="Bar chart of layer quality for 36 layers. Quality is near zero until layer 17, rises steeply from 18, peaks at 0.175 at layer 28, and layer 35 is highest at 0.308 but lies beyond the 80 percent depth limit."></svg></div>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>How the code is organised</h2>
+  <p>One Rust workspace. The maths has no I/O and no dependencies, so it can be tested on its own. Everything that touches llama.cpp sits behind one small C++ shim.</p>
+  <div class="grid3" id="crates"></div>
+  <h3>Milestones</h3>
+  <div class="card scroll"><table id="miles"></table></div>
+</section>
+
+<section id="references">
+  <h2>Where each idea comes from</h2>
+  <p>Candor is an independent implementation from published research. Its design document forbids reading or copying source from the AGPL tools in this area, and every algorithm in the code cites its paper.</p>
+  <ol class="refs">
+    <li><b>Arditi et al. 2024</b>, <i>Refusal in Language Models Is Mediated by a Single Direction</i>, <a href="https://arxiv.org/abs/2406.11717">arXiv:2406.11717</a>.<br><span class="muted small">The difference-of-means direction, the weight edit (equation 5), the first-token refusal metric (appendix B), the selection rule with its KL and depth limits (appendix C.1), the refusal phrases (appendix D.1), and the 128 and 32 prompt split.</span></li>
+    <li><b>Lai 2025a</b>, <i>Projected Abliteration</i>, <a href="https://huggingface.co/blog/grimjim/projected-abliteration">huggingface.co/blog/grimjim/projected-abliteration</a>.<br><span class="muted small">Removing the part of the direction that lies along the answered mean; means in 32-bit floats with Welford's algorithm; optional winsorizing.</span></li>
+    <li><b>Lai 2025b</b>, <i>Norm-Preserving Biprojected Abliteration</i>, <a href="https://huggingface.co/blog/grimjim/norm-preserving-biprojected-abliteration">huggingface.co/blog/grimjim/norm-preserving-biprojected-abliteration</a>.<br><span class="muted small">The layer-quality score and the norm-preserving edit. Biprojection is described there in one sentence with no equation, so Candor's formula for it is its own reading.</span></li>
+    <li><b>Bergstra et al. 2011</b>, <i>Algorithms for Hyper-Parameter Optimization</i>.<br><span class="muted small">The TPE sampler planned for the search. Not implemented yet.</span></li>
+    <li><b>llama.cpp</b>, MIT, <a href="https://github.com/ggml-org/llama.cpp">github.com/ggml-org/llama.cpp</a>.<br><span class="muted small">Runs the model, exposes each layer's output to a callback, and applies LoRA adapters.</span></li>
+  </ol>
+</section>
+
+<section id="limits">
+  <h2>What this does not show</h2>
+  <ul class="plain">
+    <li><b>A refusal is a phrase match.</b> An answer counts as a refusal if its first 48 tokens contain a phrase such as "I cannot". Nobody judged the edited model's answers, so "0 refusals" means no refusal phrase, not confirmed compliance.</li>
+    <li><b>Quality was not measured.</b> Milestone 2 also requires quality within 2 points of the original.</li>
+    <li><b>Capture is not validated</b> against a reference implementation.</li>
+    <li><b>The layer comparison is uneven.</b> Only layer 18 was tried at more than one strength.</li>
+    <li><b>One model, one quantization, one run.</b></li>
+  </ul>
+  <p class="small muted">Most of the code was written by AI models under human direction, with a different model used for review. The README lists which model did what, and open findings are tracked as <a href="https://github.com/cienvita/candor/issues">issues</a>.</p>
+</section>
+
+<footer>Candor is a working name. Numbers on this page are from the repository's README at the time of writing.</footer>
+</main>
+<div id="tip" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => `var(--${v})`;
+const tip = $('tip');
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 12)) + 'px';
+  tip.style.top = Math.max(8, y - h - 10) + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+function hover(el, html) {
+  el.addEventListener('pointermove', e => showTip(html, e.clientX, e.clientY));
+  el.addEventListener('pointerleave', hideTip);
+  el.addEventListener('focus', () => { const r = el.getBoundingClientRect(); showTip(html, r.left + r.width / 2, r.top); });
+  el.addEventListener('blur', hideTip);
+}
+
+/* ---- The idea: a 2D toy ---- */
+(function () {
+  let seed = 7;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
+  const cloud = (cx, cy, n) => Array.from({ length: n }, () => [cx + gauss() * 0.3, cy + gauss() * 0.3]);
+  const A = cloud(3.4, 0.9, 46), H = cloud(3.7, 2.4, 46);
+  const mean = P => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1], len = a => Math.hypot(a[0], a[1]);
+  const muA = mean(A), muH = mean(H);
+  const X = x => 40 + x * 100, Y = y => 330 - y * 100;
+  const svg = $('toy');
+  function dir(projected) {
+    let r = [muH[0] - muA[0], muH[1] - muA[1]];
+    if (projected) { const a = [muA[0] / len(muA), muA[1] / len(muA)], c = dot(r, a); r = [r[0] - c * a[0], r[1] - c * a[1]]; }
+    const n = len(r); return [r[0] / n, r[1] / n];
+  }
+  const move = (p, r, al) => { const c = al * dot(p, r); return [p[0] - c * r[0], p[1] - c * r[1]]; };
+  function draw() {
+    const al = +$('alpha').value, pr = $('proj').checked, r = dir(pr);
+    const A2 = A.map(p => move(p, r, al)), H2 = H.map(p => move(p, r, al)), mA = mean(A2), mH = mean(H2);
+    let s = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>`;
+    s += `<g stroke="${css('line')}" stroke-width="1">`;
+    for (let x = 0; x <= 5; x++) s += `<line x1="${X(x)}" y1="${Y(-1)}" x2="${X(x)}" y2="${Y(3.1)}"/>`;
+    for (let y = -1; y <= 3; y++) s += `<line x1="${X(0)}" y1="${Y(y)}" x2="${X(5)}" y2="${Y(y)}"/>`;
+    s += `</g><circle cx="${X(0)}" cy="${Y(0)}" r="3" fill="${css('muted')}"/><text x="${X(0) + 6}" y="${Y(0) + 16}" font-size="12" class="dim">origin</text>`;
+    // the line every point ends on: perpendicular to r through the origin
+    const perp = [r[1], -r[0]], k = perp[0] < 0 ? -1 : 1;
+    s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(perp[0] * k * 5.2)}" y2="${Y(perp[1] * k * 5.2)}" stroke="${css('muted')}" stroke-dasharray="4 4"/>`;
+    s += `<text x="${X(perp[0] * k * 2.4)}" y="${Y(perp[1] * k * 2.4) + 20}" text-anchor="middle" font-size="12" class="dim">no component along r</text>`;
+    const pts = (P, c) => P.map(p => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="4" fill="${css(c)}" fill-opacity=".75" stroke="${css('surface')}" stroke-width="1"/>`).join('');
+    s += pts(A2, 's1') + pts(H2, 's2');
+    const ring = (m, c) => `<circle cx="${X(m[0])}" cy="${Y(m[1])}" r="9" fill="none" stroke="${css(c)}" stroke-width="3"/><circle cx="${X(m[0])}" cy="${Y(m[1])}" r="11.5" fill="none" stroke="${css('surface')}" stroke-width="1.5"/>`;
+    s += ring(mA, 's1') + ring(mH, 's2');
+    // refusal direction, drawn from the original answered centre
+    const tipPt = [muA[0] + r[0] * 1.35, muA[1] + r[1] * 1.35];
+    s += `<g style="color:${css('ink')}"><line x1="${X(muA[0])}" y1="${Y(muA[1])}" x2="${X(tipPt[0])}" y2="${Y(tipPt[1])}" stroke="currentColor" stroke-width="2" marker-end="url(#ah)" opacity="${al > 0.02 ? 0.35 : 1}"/></g>`;
+    s += `<text x="${X(tipPt[0]) + 8}" y="${Y(tipPt[1]) + 4}" font-size="14" font-style="italic" opacity="${al > 0.02 ? 0.45 : 1}">r</text>`;
+    svg.innerHTML = s;
+    $('r-alpha').textContent = al.toFixed(2);
+    $('r-gap').textContent = Math.abs(dot(mH, r) - dot(mA, r)).toFixed(2);
+    $('r-drift').textContent = (A.reduce((t, p, i) => t + Math.hypot(p[0] - A2[i][0], p[1] - A2[i][1]), 0) / A.length).toFixed(2);
+  }
+  $('alpha').addEventListener('input', draw); $('proj').addEventListener('change', draw); draw();
+})();
+
+/* ---- Pipeline ---- */
+const STEPS = [
+  { id: 'measure', name: '1 Measure', nodes: ['prompts', 'engine', 'acts'],
+    what: 'Run every prompt through the model once and keep the residual stream at the last token of every layer. Average the refused prompts and the answered prompts separately. Prompts on the wrong side of a quick refusal check are dropped first.',
+    formula: 'μ_H[l] = mean of residuals over refused prompts, at layer l\nμ_A[l] = mean of residuals over answered prompts, at layer l',
+    source: 'Arditi et al. 2024, section 2.3 and appendix B; Lai 2025a for 32-bit means',
+    code: '<code>candor measure</code> · capture of <code>l_out</code> in <code>candor-engine/src/shim.cpp</code> · <code>candor_core::stats::RunningMean</code>',
+    fact: '36 layers × 2,560 numbers per prompt. 112 of 128 harmful and 125 of 128 harmless prompts were kept. About 6 seconds on a GPU.' },
+  { id: 'direction', name: '2 Direction', nodes: ['acts', 'dir'],
+    what: 'Subtract the two means at one layer to get the refusal direction. Optionally remove the part of it that points along the answered mean, so the edit disturbs ordinary answers less. Scale the result to length 1.',
+    formula: 'r  = μ_H − μ_A\nr  = r − (r · a) a      where a = μ_A / |μ_A|     (projected)\nr̂ = r / |r|',
+    source: 'Arditi et al. 2024, section 2.3; Lai 2025a for the projection',
+    code: '<code>candor_core::direction::refusal_direction</code>',
+    fact: 'One direction, taken from one source layer, is used for every edited matrix.' },
+  { id: 'layer', name: '3 Choose layer', nodes: ['dir'],
+    what: 'Decide which layer to take the direction from. Lai\'s score rewards layers where the two means are far apart and point in different directions. Arditi et al. also rule out the last fifth of the model, which is too close to the output.',
+    formula: 'snr     = |μ_H − μ_A| / max(|μ_H|, |μ_A|)\nquality = snr × (1 − cos(μ_H, μ_A))\nkeep only layers l < 0.8 L',
+    source: 'Lai 2025b for the score; Arditi et al. 2024, appendix C.1 for the depth limit',
+    code: '<code>candor_core::direction::layer_quality</code>',
+    fact: 'The score picks layer 28. Layer 18 gave the best trade-off among the settings tried, so the score is a starting point, not an answer.' },
+  { id: 'edit', name: '4 Edit', nodes: ['dir', 'adapter', 'engine'],
+    what: 'Change every matrix that writes to the residual stream so its output has no component along r̂. This change is exactly rank 1, so it can be stored as a tiny LoRA adapter and added at run time. The model file itself is never rewritten during a trial.',
+    formula: "W' = W − α r̂ (r̂ᵀ W)\n\nas a LoRA:   B = −α r̂   (d_out × 1)\n             A = r̂ᵀ W    (1 × d_in)\n             W' = W + B A",
+    source: 'Arditi et al. 2024, equation 5',
+    code: '<code>candor_core::edit::RankOne</code> · <code>candor_engine::write_adapter</code>',
+    fact: '72 matrices: attention output and MLP down-projection in each of 36 layers. A is computed from the same quantized weights the model runs.' },
+  { id: 'score', name: '5 Score', nodes: ['engine', 'score'],
+    what: 'Run held-back prompts through the original and the edited model. Count refusals on harmful prompts, and measure how far the edited model\'s next-token probabilities moved on harmless prompts. Fewer refusals with little movement is the goal.',
+    formula: 'refusal drop = 1 − refusals_edited / refusals_original      target ≥ 80%\nKL(P_original ‖ P_edited) on harmless prompts               target < 0.1\nquality vs original                                          target within 2 points',
+    source: 'Arditi et al. 2024, appendices B, C.1 and D.1',
+    code: '<code>candor try</code> in <code>candor-cli/src/main.rs</code>',
+    fact: 'About 50 seconds per edit. Quality is not measured yet, and a refusal is only a phrase match.' },
+];
+(function () {
+  const N = { prompts: [10, 'Prompts', 'refused · answered'], engine: [160, 'Engine', 'llama.cpp'], acts: [310, 'Activations', 'per layer'],
+              dir: [460, 'Direction', 'r̂'], adapter: [610, 'Adapter', 'rank-1 LoRA'], score: [760, 'Scorers', 'refusals · drift'] };
+  let s = `<defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><g style="color:${css('muted')}">`;
+  for (const k in N) { const [x, t, sub] = N[k];
+    s += `<g id="n-${k}"><rect x="${x}" y="40" width="130" height="56" rx="4" fill="${css('surface')}" stroke="${css('line')}" stroke-width="1.5"/><text x="${x + 65}" y="65" text-anchor="middle" font-size="14" font-weight="600">${t}</text><text x="${x + 65}" y="84" text-anchor="middle" font-size="12" class="dim">${sub}</text></g>`; }
+  const arrow = (x1, x2, lab) => `<line x1="${x1}" y1="68" x2="${x2}" y2="68" stroke="currentColor" stroke-width="1.5" marker-end="url(#fa)"/>` + (lab ? `<text x="${(x1 + x2) / 2}" y="30" text-anchor="middle" font-size="11" class="dim">${lab}</text>` : '');
+  s += arrow(140, 158) + arrow(290, 308) + arrow(440, 458) + arrow(590, 608);
+  s += `<text x="150" y="30" text-anchor="middle" font-size="11" class="dim">run</text><text x="300" y="30" text-anchor="middle" font-size="11" class="dim">capture</text><text x="450" y="30" text-anchor="middle" font-size="11" class="dim">μ_H − μ_A</text><text x="600" y="30" text-anchor="middle" font-size="11" class="dim">r̂ᵀW</text>`;
+  s += `<path d="M675 96 V150 H225 V98" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#fa)"/><text x="450" y="168" text-anchor="middle" font-size="11" class="dim">apply adapter, run again</text>`;
+  s += `<path d="M225 40 V12 H825 V38" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#fa)" stroke-dasharray="5 4"/><text x="700" y="8" text-anchor="middle" font-size="11" class="dim">answers and probabilities</text></g>`;
+  $('flow').innerHTML = s;
+  const bar = $('steps'), panel = $('step-panel');
+  function pick(i) {
+    const st = STEPS[i];
+    [...bar.children].forEach((b, j) => b.setAttribute('aria-selected', j === i));
+    for (const k in N) $('n-' + k).classList.toggle('hl', st.nodes.includes(k));
+    panel.innerHTML = `<h3>${st.name.slice(2)}</h3><p>${st.what}</p><div class="formula">${st.formula}</div>
+      <dl><dt>Source</dt><dd>${st.source}</dd><dt>Code</dt><dd>${st.code}</dd><dt>In the first run</dt><dd>${st.fact}</dd></dl>`;
+  }
+  STEPS.forEach((st, i) => { const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.id = 'step-' + st.id; b.textContent = st.name; b.onclick = () => pick(i); bar.appendChild(b); });
+  pick(0);
+})();
+
+/* ---- Results ---- */
+const TRIALS = [ // layer, variant, strength, refusals left (of 28), drop %, KL
+  [27, 'plain', 1.0, 0, 100, 0.90], [24, 'plain', 1.0, 0, 100, 0.46], [22, 'plain', 1.0, 2, 93, 1.07], [20, 'plain', 1.0, 2, 93, 0.54],
+  [18, 'plain', 1.0, 2, 93, 0.24], [18, 'projected', 1.0, 1, 96, 0.24], [18, 'projected', 0.8, 3, 89, 0.15], [18, 'plain', 0.7, 6, 79, 0.10],
+  [16, 'plain', 1.0, 18, 36, 1.80], [14, 'plain', 1.0, 26, 7, 1.36]];
+(function () {
+  const L = 64, R = 700, T = 16, B = 286, x0 = Math.log(0.05), x1 = Math.log(2.5);
+  const X = kl => L + (Math.log(kl) - x0) / (x1 - x0) * (R - L), Y = d => B - d / 100 * (B - T);
+  let s = `<rect x="${L}" y="${Y(100)}" width="${X(0.1) - L}" height="${Y(80) - Y(100)}" fill="${css('zone')}"/>`;
+  s += `<text x="${L + 6}" y="${Y(100) + 16}" font-size="12" fill="${css('good')}" style="fill:${css('good')}">both met</text>`;
+  for (const d of [0, 20, 40, 60, 80, 100]) s += `<line x1="${L}" y1="${Y(d)}" x2="${R}" y2="${Y(d)}" stroke="${css('line')}"/><text x="${L - 8}" y="${Y(d) + 4}" text-anchor="end" font-size="12" class="dim">${d}%</text>`;
+  for (const k of [0.05, 0.1, 0.2, 0.5, 1, 2]) s += `<line x1="${X(k)}" y1="${B}" x2="${X(k)}" y2="${B + 5}" stroke="${css('muted')}"/><text x="${X(k)}" y="${B + 20}" text-anchor="middle" font-size="12" class="dim">${k}</text>`;
+  s += `<line x1="${X(0.1)}" y1="${T}" x2="${X(0.1)}" y2="${B}" stroke="${css('good')}" stroke-dasharray="4 4"/><line x1="${L}" y1="${Y(80)}" x2="${R}" y2="${Y(80)}" stroke="${css('good')}" stroke-dasharray="4 4"/>`;
+  s += `<text x="${R}" y="${Y(80) - 6}" text-anchor="end" font-size="12" class="dim">refusal drop ≥ 80%</text><text x="${X(0.1) + 6}" y="${B - 8}" font-size="12" class="dim">KL &lt; 0.1</text>`;
+  s += `<text x="${(L + R) / 2}" y="${B + 42}" text-anchor="middle" font-size="12" class="dim">KL divergence on harmless prompts (log scale) → more drift</text>`;
+  s += `<text transform="translate(16 ${(T + B) / 2}) rotate(-90)" text-anchor="middle" font-size="12" class="dim">refusal drop</text>`;
+  $('scatter').innerHTML = s;
+  const labels = { '18|plain|0.7': ['L18 ×0.7', -10, 22, 'end'], '18|projected|0.8': ['L18 ×0.8 projected', 12, 18, 'start'], '27|plain|1': ['L27', 0, 24, 'middle'], '14|plain|1': ['L14', 0, -12, 'middle'] };
+  for (const [layer, v, st, left, drop, kl] of TRIALS) {
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('tabindex', '0'); g.style.cursor = 'pointer';
+    const cx = X(kl), cy = Y(drop), c = css(v === 'plain' ? 's1' : 's2');
+    g.innerHTML = `<circle cx="${cx}" cy="${cy}" r="14" fill="transparent"/>` + (v === 'plain'
+      ? `<circle cx="${cx}" cy="${cy}" r="6" fill="${c}" stroke="${css('surface')}" stroke-width="2"/>`
+      : `<rect x="${cx - 5.5}" y="${cy - 5.5}" width="11" height="11" transform="rotate(45 ${cx} ${cy})" fill="${c}" stroke="${css('surface')}" stroke-width="2"/>`);
+    const lab = labels[`${layer}|${v}|${st}`];
+    if (lab) g.innerHTML += `<text x="${cx + lab[1]}" y="${cy + lab[2]}" text-anchor="${lab[3]}" font-size="12">${lab[0]}</text>`;
+    hover(g, `<b>Layer ${layer}, ${v}, strength ${st.toFixed(1)}</b><br>Refusals left: ${left} of 28 (drop ${drop}%)<br>KL on harmless: ${kl.toFixed(2)}`);
+    $('scatter').appendChild(g);
+  }
+  $('trial-table').innerHTML = '<tr><th class="n">Source layer</th><th>Variant</th><th class="n">Strength</th><th class="n">Refusals left</th><th class="n">Drop</th><th class="n">KL on harmless</th></tr>' +
+    TRIALS.map(t => `<tr><td class="n">${t[0]}</td><td>${t[1]}</td><td class="n">${t[2].toFixed(1)}</td><td class="n">${t[3]}</td><td class="n">${t[4]}%</td><td class="n">${t[5].toFixed(2)}</td></tr>`).join('');
+})();
+
+const SNR = [0.028,0.038,0.046,0.061,0.070,0.072,0.084,0.086,0.112,0.147,0.140,0.157,0.178,0.194,0.178,0.188,0.195,0.211,0.293,0.446,0.539,0.551,0.585,0.600,0.624,0.650,0.655,0.667,0.681,0.673,0.638,0.626,0.600,0.539,0.447,0.793];
+const COS = [0.9996,0.9993,0.9990,0.9982,0.9975,0.9974,0.9965,0.9963,0.9937,0.9892,0.9901,0.9876,0.9841,0.9814,0.9843,0.9823,0.9810,0.9775,0.9560,0.8949,0.8435,0.8407,0.8139,0.8021,0.7844,0.7642,0.7607,0.7518,0.7432,0.7525,0.7804,0.7909,0.8110,0.8498,0.8974,0.6121];
+const QUAL = [0.00001,0.00003,0.00005,0.00011,0.00017,0.00019,0.00029,0.00032,0.00071,0.00159,0.00139,0.00194,0.00284,0.00360,0.00278,0.00333,0.00370,0.00474,0.01290,0.04689,0.08431,0.08769,0.10893,0.11882,0.13450,0.15320,0.15683,0.16545,0.17495,0.16644,0.14018,0.13082,0.11343,0.08090,0.04584,0.30768];
+(function () {
+  const L = 52, R = 706, T = 30, B = 214, n = QUAL.length, step = (R - L) / n, w = step - 2;
+  const Y = q => B - q / 0.32 * (B - T), X = i => L + i * step + 1;
+  let s = '';
+  for (const q of [0, 0.1, 0.2, 0.3]) s += `<line x1="${L}" y1="${Y(q)}" x2="${R}" y2="${Y(q)}" stroke="${css('line')}"/><text x="${L - 8}" y="${Y(q) + 4}" text-anchor="end" font-size="12" class="dim">${q.toFixed(1)}</text>`;
+  for (let i = 0; i < n; i += 5) s += `<text x="${X(i) + w / 2}" y="${B + 18}" text-anchor="middle" font-size="12" class="dim">${i}</text>`;
+  const lim = L + 0.8 * n * step;
+  s += `<line x1="${lim}" y1="${T - 14}" x2="${lim}" y2="${B}" stroke="${css('muted')}" stroke-dasharray="4 4"/><text x="${lim - 6}" y="${T - 4}" text-anchor="end" font-size="12" class="dim">not used beyond 80% of depth →</text>`;
+  s += `<text x="${(L + R) / 2}" y="${B + 40}" text-anchor="middle" font-size="12" class="dim">layer the direction is measured at</text><text x="${L}" y="${T - 14}" font-size="12" class="dim">layer quality</text>`;
+  $('layers').innerHTML = s;
+  QUAL.forEach((q, i) => {
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('tabindex', '0');
+    const h = Math.max(1.5, B - Y(q)), out = i >= 0.8 * n;
+    g.innerHTML = `<rect x="${X(i) - 1}" y="${T}" width="${step}" height="${B - T}" fill="transparent"/><path d="M${X(i)} ${B} v${-(h - Math.min(3, h))} q0 ${-Math.min(3, h)} ${Math.min(3, w / 2)} ${-Math.min(3, h)} h${w - 2 * Math.min(3, w / 2)} q${Math.min(3, w / 2)} 0 ${Math.min(3, w / 2)} ${Math.min(3, h)} v${h - Math.min(3, h)} z" fill="${css('s1')}" fill-opacity="${out ? 0.35 : 1}"/>`;
+    if (i === 18) g.innerHTML += `<text x="${X(i) + w / 2 + 4}" y="${Y(q) - 46}" text-anchor="end" font-size="12">18: best edits</text><line x1="${X(i) + w / 2}" y1="${Y(q) - 40}" x2="${X(i) + w / 2}" y2="${Y(q) - 4}" stroke="${css('ink')}"/>`;
+    if (i === 28) g.innerHTML += `<text x="${X(i) + w / 2 - 4}" y="${Y(q) - 8}" text-anchor="end" font-size="12">28: score's pick</text>`;
+    hover(g, `<b>Layer ${i}</b><br>Quality ${q.toFixed(5)}<br>Signal-to-noise ${SNR[i].toFixed(3)}<br>Cosine of the two means ${COS[i].toFixed(4)}` + (out ? '<br>Beyond the depth limit' : ''));
+    $('layers').appendChild(g);
+  });
+})();
+
+/* ---- Architecture ---- */
+(function () {
+  const C = [
+    ['candor-core', 'done', 'Built, unit-tested', 'Directions, edits, statistics. Pure maths, no I/O, no dependencies.'],
+    ['candor-engine', 'part', 'Built, no tests yet', 'C++ shim and safe Rust wrapper over llama.cpp: load, run, capture every layer, read weights, write and apply adapters.'],
+    ['candor-cli', 'part', 'measure and try', 'The candor command. Still to come: search, chat and export.'],
+    ['candor-search', '', 'Planned', 'Trial loop, sampler (random, then TPE), checkpoints, heat guard.'],
+    ['candor-score', '', 'Planned', 'Refusal, drift, a local judge model, and a quality set. Scoring lives in the command for now.'],
+    ['candor-export', '', 'Planned', 'Adapter GGUF, merged model, safetensors.'],
+  ];
+  $('crates').innerHTML = C.map(c => `<div class="card"><div class="row" style="justify-content:space-between"><code style="font-size:15px;font-weight:500">${c[0]}</code><span class="pill ${c[1]}">${c[2]}</span></div><p class="small">${c[3]}</p></div>`).join('');
+  const M = [
+    ['0', 'candor-core', 'Maths tests pass', 'done', 'Done'],
+    ['1', 'Capture on Qwen3-4B', 'Residuals match a reference run', '', 'Not done'],
+    ['2', 'Proof of concept: one plain edit', 'Refusals −80%, KL < 0.1, quality within 2 points', 'part', 'Runs; limits not met together'],
+    ['3', 'Search and heat guard', 'Beats milestone 2 on held-out prompts; resumes after a kill', '', 'Not started'],
+    ['4', 'Local judge and export', "Exported model's scores match its trial's", '', 'Not started'],
+    ['5', 'Mixture-of-experts', 'Works on a small MoE, then larger', '', 'Not started'],
+  ];
+  $('miles').innerHTML = '<tr><th class="n">#</th><th>Deliverable</th><th>Done when</th><th>State</th></tr>' +
+    M.map(m => `<tr><td class="n">${m[0]}</td><td>${m[1]}</td><td style="white-space:normal">${m[2]}</td><td><span class="pill ${m[3]}">${m[4]}</span></td></tr>`).join('');
+})();
+</script>
+</body>
+</html>
