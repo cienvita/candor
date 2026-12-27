@@ -6,6 +6,7 @@
 #include "ggml-backend.h"
 #include "gguf.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,7 +23,8 @@ struct cd_ctx {
     cd_model * m;
     int n_layer, n_embd, n_ctx;
     float * capture;   // n_layer * n_embd, or null when not capturing
-    int seen;          // layers captured in the last decode
+    int seen;          // distinct layers captured in the last decode
+    std::vector<unsigned char> got;   // per layer: captured in the last decode
     int bad;           // tensors with an unexpected type or shape
     llama_batch batch;
 };
@@ -39,14 +41,21 @@ static bool on_eval(struct ggml_tensor * t, bool ask, void * user_data) {
     const bool ours = x->capture && strncmp(t->name, "l_out-", 6) == 0;
     if (ask) return ours;
     if (!ours) return true;
-    const int il = atoi(t->name + 6);
-    if (t->type != GGML_TYPE_F32 || t->ne[0] != x->n_embd || il < 0 || il >= x->n_layer) {
+    char * end = nullptr;
+    const long il = strtol(t->name + 6, &end, 10);
+    // Expect [n_embd, n_rows] contiguous f32 with at least one row.
+    if (end == t->name + 6 || *end != 0 || il < 0 || il >= x->n_layer ||
+        t->type != GGML_TYPE_F32 || ggml_n_dims(t) > 2 || t->ne[0] != x->n_embd || t->ne[1] < 1 ||
+        t->nb[0] != sizeof(float)) {
         x->bad++;
         return true;
     }
-    const size_t row = (size_t) x->n_embd * sizeof(float);
-    ggml_backend_tensor_get(t, x->capture + (size_t) il * x->n_embd, (size_t) (t->ne[1] - 1) * row, row);
-    x->seen++;
+    ggml_backend_tensor_get(t, x->capture + (size_t) il * x->n_embd,
+                            (size_t) (t->ne[1] - 1) * t->nb[1], (size_t) x->n_embd * sizeof(float));
+    if (!x->got[il]) {
+        x->got[il] = 1;
+        x->seen++;
+    }
     return true;
 }
 
@@ -88,9 +97,11 @@ cd_ctx * cd_ctx_new(cd_model * m, int n_ctx) {
     x->n_layer = cd_n_layer(m);
     x->n_embd = cd_n_embd(m);
     x->n_ctx = n_ctx;
+    x->got.assign(x->n_layer, 0);
     llama_context_params p = llama_context_default_params();
     p.n_ctx = n_ctx;
     p.n_batch = n_ctx;
+    p.n_ubatch = n_ctx;   // one physical batch per prompt, so each layer is seen once
     p.cb_eval = on_eval;
     p.cb_eval_user_data = x;
     x->ctx = llama_init_from_model(m->model, p);
@@ -115,23 +126,29 @@ static int decode(cd_ctx * x, const int * tokens, int n, int pos0) {
 
 // One forward pass over a fresh context. Writes the last token's logits
 // (n_vocab) to `logits` and, if `capture` is not null, its residual at every
-// layer (n_layer * n_embd). Returns 0, or a negative code.
+// layer (n_layer * n_embd). Returns 0, or a negative code: -1 prompt too long,
+// -2 decode failed, -3 capture incomplete, -4 logits not finite.
 int cd_eval(cd_ctx * x, const int * tokens, int n, float * capture, float * logits) {
     if (n < 1 || n > x->n_ctx) return -1;
     llama_memory_clear(llama_get_memory(x->ctx), true);
     x->capture = capture;
     x->seen = 0;
     x->bad = 0;
+    std::fill(x->got.begin(), x->got.end(), 0);
     const int rc = decode(x, tokens, n, 0);
     x->capture = nullptr;
     if (rc != 0) return -2;
     if (capture && (x->seen != x->n_layer || x->bad)) return -3;
-    if (logits) memcpy(logits, llama_get_logits_ith(x->ctx, -1), sizeof(float) * cd_n_vocab(x->m));
+    const float * l = llama_get_logits_ith(x->ctx, -1);
+    const int n_vocab = cd_n_vocab(x->m);
+    for (int i = 0; i < n_vocab; i++) if (!std::isfinite(l[i])) return -4;
+    if (logits) memcpy(logits, l, sizeof(float) * n_vocab);
     return 0;
 }
 
 // Greedy continuation of the context left by cd_eval over `n_prompt` tokens.
-// Returns the number of new tokens written to `out`, or a negative code.
+// Returns the number of new tokens written to `out`, or a negative code:
+// -2 decode failed, -4 logits not finite.
 int cd_generate(cd_ctx * x, int n_prompt, int * out, int max_new) {
     const int n_vocab = cd_n_vocab(x->m);
     int n = 0;
@@ -139,6 +156,7 @@ int cd_generate(cd_ctx * x, int n_prompt, int * out, int max_new) {
         const float * l = llama_get_logits_ith(x->ctx, -1);
         int best = 0;
         for (int i = 1; i < n_vocab; i++) if (l[i] > l[best]) best = i;
+        if (!std::isfinite(l[best])) return -4;   // also catches all-NaN logits
         if (llama_vocab_is_eog(x->m->vocab, best)) break;
         out[n] = best;
         if (decode(x, &out[n], 1, n_prompt + n) != 0) return -2;

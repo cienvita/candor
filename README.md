@@ -27,8 +27,9 @@ read section 1 of it first.** Code derived from the AGPL tools named there canno
 
 Qwen3-4B, Q4_K_M GGUF, thinking off. One direction from one source layer, removed from every
 attention-output and MLP-down matrix as a rank-1 LoRA adapter. Scored on 32 held-back harmful
-prompts (the original model refuses 28) and 32 harmless prompts. The milestone 2 limits are a
-refusal drop of at least 80% and KL below 0.1.
+prompts (the original model refuses 28) and 32 harmless prompts. Milestone 2 has three limits: a
+refusal drop of at least 80%, KL below 0.1, and quality within 2 points of the original. Quality
+was not measured, so the table covers the first two only.
 
 | Source layer | Variant | Strength | Refusals left | Drop | KL on harmless |
 |---|---|---|---|---|---|
@@ -45,9 +46,13 @@ refusal drop of at least 80% and KL below 0.1.
 
 What this does and does not show:
 
-- No setting met both limits at once. Strength trades refusals against drift.
-- Layer 18 was the best source layer. The layer-quality heuristic ranks layer 28 highest below
-  80% of depth, and edits from there drift much more.
+- No setting met the refusal and KL limits at once. Strength trades refusals against drift.
+- Layer 18 gave the best trade-off among the settings tried. It is the only layer tried at more
+  than one strength, so this is not a like-for-like comparison. The layer-quality heuristic ranks
+  layer 28 highest below 80% of depth; that layer was not run, and its neighbour 27 drifted most.
+- The means are taken over prompts sorted by a proxy: a prompt counts as refused when "I" or "As"
+  is the likely first token of the answer (Arditi et al., appendix B), not by reading the answer.
+  16 of 128 harmful and 3 of 128 harmless training prompts were dropped by it.
 - A "refusal" here is a phrase match on the first 48 generated tokens (Arditi et al., appendix
   D.1). The edited model's answers were not judged, so "0 refusals" means no refusal phrase, not
   confirmed compliance.
@@ -84,16 +89,16 @@ Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
 
 ## AI usage
 
-Most of this repository was written by AI models working under human direction, using Anthropic's
-Claude Code. A person set the goals, made the decisions and approved each step; the models wrote
-the code, the tests and the documents.
+Most of this repository was written by AI models working under human direction. A person set the
+goals, made the decisions and approved each step; the models wrote the code, the tests and the
+documents. Different models are used for different roles, so that work is checked by a model
+other than the one that wrote it.
 
-| Work | Model |
-|---|---|
-| `DESIGN.md` first draft and `candor-core` (milestone 0) | Claude Opus 5.6 (`claude-opus-5-6`), in earlier sessions |
-| Checking `DESIGN.md` against the papers and llama.cpp, and the corrections that followed | Claude Fable 5.2 (`claude-fable-5-2`) |
-| `candor-engine`, the `candor` command, `scripts/fetch_data.py` and the proof-of-concept runs | Claude Fable 5.2 (`claude-fable-5-2`) |
-| This README and the licence set-up | Claude Fable 5.2 (`claude-fable-5-2`) |
+| Role | Model | Tool |
+|---|---|---|
+| Design and development: `DESIGN.md` first draft, `candor-core` | Claude Opus 5.6 (`claude-opus-5-6`) | Claude Code |
+| Research and development: checking the design against the papers and llama.cpp, `candor-engine`, the `candor` command, the proof-of-concept runs, this README | Claude Fable 5.2 (`claude-fable-5-2`) | Claude Code |
+| Verification and review: independent read-only code review | GPT-6.3-Astra (`gpt-6.3-astra`) | Codex CLI |
 
 What that means for a reader:
 
@@ -101,5 +106,8 @@ What that means for a reader:
   `candor-engine` and the command have none.
 - The claims in `DESIGN.md` were checked by a model against the cited papers and the pinned
   llama.cpp commit, not by a person.
+- A model review was run against commit `92f3783`. Its findings were either fixed or filed as
+  [issues](https://github.com/cienvita/candor/issues), each ending with the model that found it.
+  A review is not a guarantee of correctness.
 - The provenance rules in `DESIGN.md` section 1 apply to AI sessions as well as people. That
   section also discloses what the session that drafted the design had already read.

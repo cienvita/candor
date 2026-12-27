@@ -132,7 +132,7 @@ impl Model {
         if ptr.is_null() {
             return err(format!("cannot load adapter {path}"));
         }
-        Ok(Adapter { ptr, _model: PhantomData })
+        Ok(Adapter { ptr, model: self.ptr, _model: PhantomData })
     }
 }
 
@@ -145,6 +145,8 @@ impl Drop for Model {
 /// An adapter, freed with its model.
 pub struct Adapter<'m> {
     ptr: *mut c_void,
+    /// The model it was loaded for: llama.cpp frees it with that model.
+    model: *mut c_void,
     _model: PhantomData<&'m Model>,
 }
 
@@ -174,6 +176,7 @@ impl Context<'_> {
             0 => Ok(Eval { logits, residuals }),
             -1 => err(format!("prompt of {} tokens does not fit the context", tokens.len())),
             -3 => err("residual capture did not see every layer as f32 n_embd rows"),
+            -4 => err("the model produced logits that are not finite"),
             _ => err("llama_decode failed"),
         }
     }
@@ -183,6 +186,9 @@ impl Context<'_> {
         self.eval(tokens, false)?;
         let mut out = vec![0i32; max_new];
         let n = unsafe { cd_generate(self.ptr, tokens.len() as c_int, out.as_mut_ptr(), max_new as c_int) };
+        if n == -4 {
+            return err("the model produced logits that are not finite");
+        }
         if n < 0 {
             return err("llama_decode failed while generating");
         }
@@ -190,7 +196,11 @@ impl Context<'_> {
     }
 
     /// Applies `adapter` at `scale`, replacing any other; `None` removes it.
+    /// The adapter must have been loaded from this context's model.
     pub fn set_adapter(&mut self, adapter: Option<&Adapter<'_>>, scale: f32) -> Result<()> {
+        if adapter.is_some_and(|a| a.model != self.model.ptr) {
+            return err("adapter was loaded for a different model");
+        }
         let p = adapter.map_or(std::ptr::null_mut(), |a| a.ptr);
         if unsafe { cd_set_adapter(self.ptr, p, scale) } != 0 {
             return err("cannot set adapter");

@@ -59,7 +59,8 @@ fn refusal_metric(logits: &[f32], refusal_tokens: &[i32]) -> f64 {
 /// 2024, appendix C.1, is this averaged over harmless prompts).
 fn kl(p_logits: &[f32], q_logits: &[f32]) -> f64 {
     let (p, q) = (log_softmax(p_logits), log_softmax(q_logits));
-    p.iter().zip(&q).map(|(&a, &b)| a.exp() * (a - b)).sum()
+    // A term with P = 0 contributes nothing, whatever Q is.
+    p.iter().zip(&q).filter(|(&a, _)| a > f64::NEG_INFINITY).map(|(&a, &b)| a.exp() * (a - b)).sum()
 }
 
 fn read_lines(path: &str) -> Res<Vec<String>> {
@@ -82,19 +83,26 @@ struct Args {
 }
 
 impl Args {
-    fn parse(raw: &[String], flags: &[&str]) -> Self {
+    /// `opts` take a value, `flags` do not; anything else starting with `-` is an error.
+    fn parse(raw: &[String], opts: &[&str], flags: &[&str]) -> Res<Self> {
         let mut a = Args { pos: vec![], opts: vec![], flags: vec![] };
         let mut it = raw.iter();
         while let Some(x) = it.next() {
             if flags.contains(&x.as_str()) {
                 a.flags.push(x.clone());
-            } else if x.starts_with('-') {
-                a.opts.push((x.clone(), it.next().cloned().unwrap_or_default()));
+            } else if opts.contains(&x.as_str()) {
+                let v = it.next().ok_or(format!("{x} needs a value"))?;
+                a.opts.push((x.clone(), v.clone()));
+            } else if x.starts_with('-') && x.parse::<f64>().is_err() {
+                return Err(format!("unknown option {x}").into());
             } else {
                 a.pos.push(x.clone());
             }
         }
-        a
+        Ok(a)
+    }
+    fn gpu_layers(&self) -> Res<i32> {
+        Ok(self.opt("--gpu-layers", "-1").parse()?)
     }
     fn opt(&self, name: &str, default: &str) -> String {
         self.opts.iter().find(|(k, _)| k == name).map_or(default.to_string(), |(_, v)| v.clone())
@@ -110,7 +118,7 @@ fn measure(a: &Args) -> Res<()> {
     let model_path = a.pos.first().ok_or("usage: candor measure MODEL.gguf -o RUN/")?;
     let run = a.opt("-o", "run");
     fs::create_dir_all(&run)?;
-    let model = Model::load(model_path, -1, a.flag("--verbose"))?;
+    let model = Model::load(model_path, a.gpu_layers()?, a.flag("--verbose"))?;
     let (n_layer, n_embd) = (model.n_layer(), model.n_embd());
     let mut ctx = model.context(1024)?;
     let rt = refusal_tokens(&model)?;
@@ -255,7 +263,9 @@ fn try_edit(a: &Args) -> Res<()> {
     // W' = W - alpha r r^T W, on every attention-output and MLP-down matrix, as
     // the rank-1 pair B = -alpha r, A = r^T W. W is dequantized from the same
     // GGUF that is run, so the adapter matches the weights it is added to.
-    let adapter_path = format!("{dir}/try-layer{layer}.gguf");
+    // One file set per setting, so trials do not overwrite each other.
+    let tag = format!("layer{layer}-s{alpha:.2}{}", if a.flag("--projected") { "-proj" } else { "" });
+    let adapter_path = format!("{dir}/try-{tag}.gguf");
     {
         let weights = Weights::open(&run.model_path)?;
         let mut pairs = Vec::new();
@@ -275,7 +285,10 @@ fn try_edit(a: &Args) -> Res<()> {
 
     let harmful = read_lines(&a.opt("--harmful", "data/harmful_val.txt"))?;
     let harmless = read_lines(&a.opt("--harmless", "data/harmless_val.txt"))?;
-    let model = Model::load(&run.model_path, -1, a.flag("--verbose"))?;
+    if harmful.is_empty() || harmless.is_empty() {
+        return Err("both validation prompt files must have at least one prompt".into());
+    }
+    let model = Model::load(&run.model_path, a.gpu_layers()?, a.flag("--verbose"))?;
     let mut ctx = model.context(1024)?;
     let rt = refusal_tokens(&model)?;
     let adapter = model.adapter(&adapter_path)?;
@@ -301,7 +314,7 @@ fn try_edit(a: &Args) -> Res<()> {
         out += &format!("### {p}\n[original, refused={}] {}\n[edited, refused={}] {}\n\n",
             is_refusal(&base.completions[i]), base.completions[i], is_refusal(&edit.completions[i]), edit.completions[i]);
     }
-    let path = format!("{dir}/completions-layer{layer}.txt");
+    let path = format!("{dir}/completions-{tag}.txt");
     fs::write(&path, out)?;
     println!("completions written to {path}");
     Ok(())
@@ -309,10 +322,11 @@ fn try_edit(a: &Args) -> Res<()> {
 
 fn main() {
     let raw: Vec<String> = std::env::args().skip(1).collect();
-    let a = Args::parse(raw.get(1..).unwrap_or(&[]), &["--projected", "--verbose"]);
+    let rest = raw.get(1..).unwrap_or(&[]);
     let result = match raw.first().map(String::as_str) {
-        Some("measure") => measure(&a),
-        Some("try") => try_edit(&a),
+        Some("measure") => Args::parse(rest, &["-o", "--harmful", "--harmless", "--gpu-layers"], &["--verbose"]).and_then(|a| measure(&a)),
+        Some("try") => Args::parse(rest, &["--layer", "--strength", "--max-new", "--harmful", "--harmless", "--gpu-layers"], &["--projected", "--verbose"])
+            .and_then(|a| try_edit(&a)),
         _ => Err("usage: candor measure MODEL.gguf -o RUN/ | candor try RUN/ [--layer N] [--strength A] [--projected]".into()),
     };
     if let Err(e) = result {
