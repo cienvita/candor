@@ -81,3 +81,25 @@ data licence is unconfirmed, so check it before using it for anything but local 
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
 [MIT license](LICENSE-MIT), at your option. Contributions are accepted under the same terms.
+
+## AI usage
+
+Most of this repository was written by AI models working under human direction, using Anthropic's
+Claude Code. A person set the goals, made the decisions and approved each step; the models wrote
+the code, the tests and the documents.
+
+| Work | Model |
+|---|---|
+| `DESIGN.md` first draft and `candor-core` (milestone 0) | Earlier AI sessions; the model was not recorded |
+| Checking `DESIGN.md` against the papers and llama.cpp, and the corrections that followed | Claude Fable 5.2 (`claude-fable-5-2`) |
+| `candor-engine`, the `candor` command, `scripts/fetch_data.py` and the proof-of-concept runs | Claude Fable 5.2 (`claude-fable-5-2`) |
+| This README and the licence set-up | Claude Fable 5.2 (`claude-fable-5-2`) |
+
+What that means for a reader:
+
+- The code has not yet had an independent human code review. `candor-core` has unit tests;
+  `candor-engine` and the command have none.
+- The claims in `DESIGN.md` were checked by a model against the cited papers and the pinned
+  llama.cpp commit, not by a person.
+- The provenance rules in `DESIGN.md` section 1 apply to AI sessions as well as people. That
+  section also discloses what the session that drafted the design had already read.
