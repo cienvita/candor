@@ -90,7 +90,7 @@ the code, the tests and the documents.
 
 | Work | Model |
 |---|---|
-| `DESIGN.md` first draft and `candor-core` (milestone 0) | Earlier AI sessions; the model was not recorded |
+| `DESIGN.md` first draft and `candor-core` (milestone 0) | Claude Opus 5.6 (`claude-opus-5-6`), in earlier sessions |
 | Checking `DESIGN.md` against the papers and llama.cpp, and the corrections that followed | Claude Fable 5.2 (`claude-fable-5-2`) |
 | `candor-engine`, the `candor` command, `scripts/fetch_data.py` and the proof-of-concept runs | Claude Fable 5.2 (`claude-fable-5-2`) |
 | This README and the licence set-up | Claude Fable 5.2 (`claude-fable-5-2`) |
