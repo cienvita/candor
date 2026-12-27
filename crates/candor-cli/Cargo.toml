@@ -1,0 +1,15 @@
+[package]
+name = "candor-cli"
+description = "The candor command."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "candor"
+path = "src/main.rs"
+
+[dependencies]
+candor-core = { path = "../candor-core" }
+candor-engine = { path = "../candor-engine" }

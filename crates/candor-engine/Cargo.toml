@@ -1,0 +1,12 @@
+[package]
+name = "candor-engine"
+links = "candor_shim"
+build = "build.rs"
+description = "Safe wrapper over llama.cpp for Candor: load, run, capture residuals, apply adapters."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[build-dependencies]
+cc = "1"
