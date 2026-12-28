@@ -1,6 +1,14 @@
 # Candor
 
+[![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-blue)](#licence)
+[![Status: proof of concept](https://img.shields.io/badge/status-proof%20of%20concept-orange)](#status)
+[![Rust 2021](https://img.shields.io/badge/rust-2021%20edition-informational)](Cargo.toml)
+[![Explainer](https://img.shields.io/badge/explainer-interactive%20page-brightgreen)](https://cienvita.github.io/candor/)
+
 Working name. **Early proof of concept, not ready for use.**
+
+**[How Candor works: an interactive explainer](https://cienvita.github.io/candor/)** covers the
+method, the code and the first results.
 
 Candor is a Rust command-line tool that removes refusal behaviour from an open-weight language
 model without training. It measures the model's "refusal direction", removes it from the weights,
