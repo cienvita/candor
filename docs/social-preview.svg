@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img"
+     aria-label="Candor: abliteration in Rust. Remove refusal behaviour from open-weight language models without training.">
+  <style>
+    text { font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; }
+    .m { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#e5eaef"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="640" fill="#0f151b"/>
+
+  <!-- left: name and what it does -->
+  <text x="80" y="118" class="m" font-size="20" letter-spacing="3" fill="#57c4bf">ABLITERATION IN RUST</text>
+  <text x="76" y="232" font-size="116" font-weight="600" letter-spacing="-3" fill="#e5eaef">Candor</text>
+  <text x="80" y="308" font-size="33" fill="#e5eaef">Remove refusal behaviour from</text>
+  <text x="80" y="352" font-size="33" fill="#e5eaef">open-weight LLMs, without training.</text>
+  <rect x="80" y="424" width="68" height="38" rx="19" fill="none" stroke="#2c3945" stroke-width="1.5"/>
+  <text x="114" y="449" text-anchor="middle" class="m" font-size="17" fill="#94a1ae">Rust</text>
+  <rect x="159.6" y="424" width="68" height="38" rx="19" fill="none" stroke="#2c3945" stroke-width="1.5"/>
+  <text x="193" y="449" text-anchor="middle" class="m" font-size="17" fill="#94a1ae">GGUF</text>
+  <rect x="239.2" y="424" width="120" height="38" rx="19" fill="none" stroke="#2c3945" stroke-width="1.5"/>
+  <text x="299" y="449" text-anchor="middle" class="m" font-size="17" fill="#94a1ae">llama.cpp</text>
+  <rect x="370.8" y="424" width="68" height="38" rx="19" fill="none" stroke="#2c3945" stroke-width="1.5"/>
+  <text x="405" y="449" text-anchor="middle" class="m" font-size="17" fill="#94a1ae">LoRA</text>
+  <rect x="450.4" y="424" width="172" height="38" rx="19" fill="none" stroke="#2c3945" stroke-width="1.5"/>
+  <text x="536" y="449" text-anchor="middle" class="m" font-size="17" fill="#94a1ae">MIT/Apache-2.0</text>
+  <text x="80" y="560" class="m" font-size="22" fill="#94a1ae">github.com/cienvita/candor</text>
+
+  <!-- right: the idea. Two groups of activations and the direction between their means -->
+  <rect x="690" y="80" width="510" height="480" rx="18" fill="#18212a" stroke="#2c3945" stroke-width="1.5"/>
+  <g>
+    <circle cx="838.7" cy="443.0" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="840.1" cy="413.9" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="809.1" cy="417.5" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="898.9" cy="439.9" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="895.6" cy="433.8" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="867.4" cy="431.5" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="776.7" cy="455.1" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="872.3" cy="442.6" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="775.6" cy="363.6" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="810.9" cy="408.5" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="863.4" cy="423.4" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="872.9" cy="402.4" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="863.6" cy="438.9" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="820.9" cy="485.5" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="874.5" cy="467.1" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="822.7" cy="399.0" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="834.9" cy="421.3" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="877.8" cy="433.7" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="830.3" cy="391.3" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="827.1" cy="468.0" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="814.5" cy="433.6" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="868.8" cy="372.6" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="852.1" cy="471.0" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="761.4" cy="413.7" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="845.3" cy="396.2" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="871.9" cy="422.8" r="6" fill="#338ced" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1020.6" cy="264.1" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1114.5" cy="268.3" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1148.4" cy="247.8" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1090.2" cy="189.3" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1112.1" cy="213.5" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1065.1" cy="190.5" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1042.4" cy="216.3" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1141.7" cy="163.5" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1020.9" cy="243.4" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1148.5" cy="255.4" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1001.4" cy="146.4" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1100.7" cy="209.1" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1035.7" cy="269.4" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1133.5" cy="240.5" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1095.8" cy="250.3" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1155.1" cy="256.8" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1107.8" cy="254.3" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1016.0" cy="280.1" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1127.0" cy="253.6" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="998.1" cy="212.7" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1122.1" cy="171.2" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1076.9" cy="270.9" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1027.3" cy="291.7" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1109.3" cy="229.7" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1099.3" cy="257.9" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+    <circle cx="1090.3" cy="275.3" r="6" fill="#e76624" stroke="#18212a" stroke-width="2"/>
+  </g>
+  <line x1="841.8" y1="426.5" x2="1084.6" y2="235.5" stroke="#18212a" stroke-width="9" stroke-linecap="round"/>
+  <line x1="841.8" y1="426.5" x2="1084.6" y2="235.5" stroke="#e5eaef" stroke-width="3.5" marker-end="url(#arrow)"/>
+  <circle cx="841.8" cy="426.5" r="6" fill="#e5eaef" stroke="#18212a" stroke-width="2"/>
+  <text x="722" y="126" font-size="21" fill="#e5eaef">refusal direction</text>
+  <text x="722" y="156" class="m" font-size="19" fill="#94a1ae">r = &#956;H &#8722; &#956;A</text>
+  <text x="1085" y="132" text-anchor="middle" font-size="19" fill="#e5eaef">harmful prompts</text>
+  <text x="850" y="532" text-anchor="middle" font-size="19" fill="#e5eaef">harmless prompts</text>
+  <text x="1168" y="532" text-anchor="end" class="m" font-size="19" fill="#94a1ae">W&#8242; = W &#8722; &#945; r r&#7488; W</text>
+</svg>
