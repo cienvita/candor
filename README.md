@@ -1,5 +1,6 @@
 # Candor
 
+[![stability: experimental](https://img.shields.io/badge/stability-experimental-orange)](https://github.com/cienvita/.github/blob/main/STABILITY.md)
 [![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-blue)](#licence)
 [![Status: proof of concept](https://img.shields.io/badge/status-proof%20of%20concept-orange)](#status)
 [![Rust 2021](https://img.shields.io/badge/rust-2021%20edition-informational)](Cargo.toml)
