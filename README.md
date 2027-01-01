@@ -5,6 +5,10 @@
 [![Rust 2021](https://img.shields.io/badge/rust-2021%20edition-informational)](Cargo.toml)
 [![Explainer](https://img.shields.io/badge/explainer-interactive%20page-brightgreen)](https://cienvita.github.io/candor/)
 
+> **Experimental.** This project is an experiment. Do not rely on it in
+> production or for any other work that matters: it may have serious bugs
+> and can change in incompatible ways at any time.
+
 Working name. **Early proof of concept, not ready for use.**
 
 **[How Candor works: an interactive explainer](https://cienvita.github.io/candor/)** covers the
